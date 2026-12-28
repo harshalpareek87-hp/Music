@@ -197,8 +197,8 @@ const back=location.origin+'/';
 const tokenCall=async b=>{const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:CID,...b})});if(!r.ok){if(r.status<500)LS.set('tok',null);throw Error('token '+r.status)}const j=await r.json(),o=LS.get('tok')||{};LS.set('tok',{a:j.access_token,r:j.refresh_token||o.r,x:Date.now()+(j.expires_in-90)*1000});return j.access_token};
 let busy=null;const token=()=>{const t=LS.get('tok');if(!t)return Promise.reject(Error('no token'));if(Date.now()<t.x)return Promise.resolve(t.a);return busy||=tokenCall({grant_type:'refresh_token',refresh_token:t.r}).finally(()=>{busy=null})};
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-const login=async()=>{const v=b64(crypto.getRandomValues(new Uint8Array(48))),st=b64(crypto.getRandomValues(new Uint8Array(12))),c=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));const n=cur();LS.set('pk',{v,st,k:n?.r.k,i:n?.i,s:shuf});
- location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:CID,response_type:'code',redirect_uri:back,code_challenge_method:'S256',code_challenge:c,state:st,scope:'streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state'})};
+const login=async()=>{const v=b64(crypto.getRandomValues(new Uint8Array(48))),st=b64(crypto.getRandomValues(new Uint8Array(12))),c=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));const n=cur(),old=LS.get('pk'),u=LS.get('uri')||(old&&(old.u||back)===back?back.slice(0,-1):back);/* a sign-in that never came back means Spotify has the other spelling saved */LS.set('pk',{v,st,u,k:n?.r.k,i:n?.i,s:shuf});
+ location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:CID,response_type:'code',redirect_uri:u,code_challenge_method:'S256',code_challenge:c,state:st,scope:'streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state'})};
 const sdk={init(){if(this.s)return;this.s=1;window.onSpotifyWebPlaybackSDKReady=()=>{const P=this.P=new Spotify.Player({name:'Mehfil',volume:1,getOAuthToken:cb=>token().then(cb,()=>{})});
   P.addListener('ready',e=>{this.id=e.device_id;if(this.want)this.load()});P.addListener('not_ready',()=>{this.id=null});
   P.addListener('authentication_error',()=>{LS.set('tok',null);say('Your Spotify sign-in ran out. Reload the page and connect again.',1)});
@@ -238,8 +238,8 @@ $('q').oninput=hunt;$('fb').onclick=()=>{$('q').value='';hunt();$('find').showMo
 [$('find'),$('ask')].forEach(d=>d.addEventListener('click',e=>{if(e.target===d&&e.offsetY<0)d.close()}));
 addEventListener('resize',size);document.fonts?.ready.then(size);document.fonts?.addEventListener?.('loadingdone',size);
 paint();
-(async()=>{const u=new URLSearchParams(location.search);if(LIVE&&CID&&(u.has('code')||u.has('error'))){const k=LS.get('pk');LS.set('pk',null);history.replaceState(null,'','/');
-  if(u.has('code')&&k&&k.st===u.get('state')){try{await tokenCall({grant_type:'authorization_code',code:u.get('code'),redirect_uri:back,code_verifier:k.v});const r=by(k.k);if(r){shuf=k.s;({q,p}=mix(r,k.i));face();see();say('Connected. Tap play.')}}catch{say('Spotify didn’t finish connecting. Tap a song to try again.')}}else say('Spotify wasn’t connected. Tap a song to try again.')}
+(async()=>{const u=new URLSearchParams(location.search);if(LIVE&&CID&&(u.has('code')||u.has('error'))){const k=LS.get('pk');LS.set('pk',null);if(k&&k.st===u.get('state'))LS.set('uri',k.u||back);history.replaceState(null,'','/');
+  if(u.has('code')&&k&&k.st===u.get('state')){try{await tokenCall({grant_type:'authorization_code',code:u.get('code'),redirect_uri:k.u||back,code_verifier:k.v});const r=by(k.k);if(r){shuf=k.s;({q,p}=mix(r,k.i));face();see();say('Connected. Tap play.')}}catch{say('Spotify didn’t finish connecting. Tap a song to try again.')}}else say('Spotify wasn’t connected. Tap a song to try again.')}
  if(LIVE&&CID&&LS.get('tok')){eng=sdk;sdk.init()}
  const r=by(location.hash.slice(1));if(r)openRoom(r)})();
 window.__m={look,gym,start,R,sdk,get s(){return{p,q,playing,eng}}};
